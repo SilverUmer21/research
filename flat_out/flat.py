@@ -21,6 +21,7 @@ from engine import trans, rot, scale, smooth, lookat, perspective, ortho, normal
 
 F.ROOT = ROOT
 FPS = 30; DURATION = 45.0
+LETTERBOX = .045                     # 0 for the vertical cutdowns
 BPM = 120.; BEAT = 60 / BPM; BAR = 4 * BEAT
 VESPER = F.VESPER
 FONT = F.FONT
@@ -380,7 +381,7 @@ class Director:
             if t < b0 + i * BEAT and len(cams) > 1:              # panels pop in on the beat
                 panels.append(np.full((self.H, self.W, 3), .97, np.float32)); continue
             col, gb, _ = self.view2d(t, c); panels.append(S2.manga(col, gb, t, mode))
-        S = self.H / 1080.
+        S = min(self.W, self.H) / 1080.
         sfx = [('VRRRMMM!!', (self.W * .74, self.H * .2), 150 * S, (10, 10, 10, 255), 'mm', int(10 * S), (255, 255, 255, 255), 8)] if mode == 'focus' else \
               [('FWOOSH', (self.W * .2, self.H * .14), 90 * S, (10, 10, 10, 255), 'mm', int(7 * S), (255, 255, 255, 255), 10)] if k == 1 else \
               [('VRMM', (self.W * .82, self.H * .12), 84 * S, (10, 10, 10, 255), 'mm', int(7 * S), (255, 255, 255, 255), -8)]
@@ -389,7 +390,7 @@ class Director:
         return S2.manga_page(panels, boxes, self.W, self.H, t, sfx)
 
     def blueprint(self, t):
-        a0 = ACT['blueprint'][0]; W, H = self.W, self.H; S = H / 1080.
+        a0 = ACT['blueprint'][0]; W, H = self.W, self.H; S = min(H, W) / 1080.
         col, gb, vp = self.view2d(t, BP_MAIN)
         out = S2.blueprint_bg(W, H, t)
         a, pen, hatch = S2.blueprint_lines(gb, q_of(t, a0, a0 + 1.6))
@@ -505,7 +506,7 @@ class Director:
 
     def transition(self, t, img):
         """Wipes between the 2D styles, built from both neighbouring styles."""
-        W, H = self.W, self.H; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); S = H / 1080.
+        W, H = self.W, self.H; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); S = min(H, W) / 1080.
         def near(b, d=.3):
             return b <= t < b + d
         if near(ACT['manga'][0]):                               # ink brush wipe from anime into manga
@@ -534,7 +535,7 @@ CAPTION = dict(anime='2D  ·  CEL', manga='2D  ·  MANGA', blueprint='2D  ·  BL
 
 
 def overlay(img, t, A):
-    H, W = img.shape[:2]; S = H / 1080.
+    H, W = img.shape[:2]; S = min(H, W) / 1080.
     im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).convert('RGBA'); lay = Image.new('RGBA', im.size); d = ImageDraw.Draw(lay)
     dark = A in ('manga', 'riso')
     ink = (20, 12, 30) if dark else (255, 240, 255)
@@ -546,18 +547,20 @@ def overlay(img, t, A):
             dim = None
         if dim:
             f = ImageFont.truetype(FONT, int(96 * S)); fs = ImageFont.truetype(FONT, int(22 * S))
-            a = int(230 * min(1., (t - .8) / .4))
-            d.text((54 * S, 50 * S), dim + 'D', font=f, fill=(*ink, a)); d.text((58 * S, 160 * S), 'DIMENSIONS', font=fs, fill=(*ink, int(a * .8)))
+            a = int(230 * min(1., (t - .8) / .4)); y0 = 50 * S if W > H else 190 * S    # portrait: below the app's top bar
+            d.text((54 * S, y0), dim + 'D', font=f, fill=(*ink, a)); d.text((58 * S, y0 + 110 * S), 'DIMENSIONS', font=fs, fill=(*ink, int(a * .8)))
     if A in CAPTION:
         a0 = ACT[A][0]; a = int(255 * min(1., (t - a0) / .25)); fs = ImageFont.truetype(FONT, int(30 * S))
-        d.text((W - 54 * S, H - 64 * S), CAPTION[A], font=fs, fill=(*ink, a), anchor='rs')
+        d.text((W - 54 * S, H - 64 * S) if W > H else (54 * S, 190 * S + 170 * S), CAPTION[A], font=fs, fill=(*ink, a), anchor='rs' if W > H else 'ls')
     if 8.9 < t < 11.2:                                          # the title flattens with the world
         q = q_of(t, 8.9, 11.2); a = int(255 * min(1., (t - 8.9) / .3) * (1 - smooth(q_of(t, 10.8, 11.2))))
         f = ImageFont.truetype(FONT, int(190 * S)); bb = f.getbbox('FLAT OUT'); tile = Image.new('RGBA', (bb[2] - bb[0] + 40, bb[3] - bb[1] + 40))
         ImageDraw.Draw(tile).text((20 - bb[0], 20 - bb[1]), 'FLAT OUT', font=f, fill=(255, 245, 255, a))
         sq = max(.06, 1 - .94 * smooth(q_of(t, 9.6, 10.8))); tile = tile.resize((tile.width, max(2, int(tile.height * sq))), Image.BICUBIC)
         lay.alpha_composite(tile, (int(W / 2 - tile.width / 2), int(H * .78 - tile.height / 2)))
-    bar = round(H * .045); d.rectangle((0, 0, W, bar), fill=(4, 2, 10, 255)); d.rectangle((0, H - bar, W, H), fill=(4, 2, 10, 255))
+    bar = round(H * LETTERBOX)
+    if bar:
+        d.rectangle((0, 0, W, bar), fill=(4, 2, 10, 255)); d.rectangle((0, H - bar, W, H), fill=(4, 2, 10, 255))
     if t < .5 or t > DURATION - .5:
         a = 1 - min(1., t / .5) if t < .5 else smooth((t - DURATION + .5) / .5)
         d.rectangle((0, 0, W, H), fill=(4, 2, 10, int(255 * a)))

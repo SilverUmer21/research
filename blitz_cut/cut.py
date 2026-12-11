@@ -19,6 +19,7 @@ from engine import trans, rot, smooth  # noqa: E402
 
 F.ROOT = ROOT                      # load this cut's shaders
 FPS = 30; DURATION = 30.0
+LETTERBOX = .045                     # 0 for the vertical cutdowns
 BPM = 128.; BEAT = 60 / BPM; BAR = 4 * BEAT
 CINDER, GLACIER, VESPER = F.CINDER, F.GLACIER, F.VESPER
 LANE = {CINDER: -3.4, VESPER: 0., GLACIER: 3.4}
@@ -358,7 +359,9 @@ def overlay(im, t):
         glow = lay.filter(ImageFilter.GaussianBlur(h * .02)); d = ImageDraw.Draw(lay)
         d.text((x, y), txt, font=f, fill=(255, 245, 255, a))
         lay = Image.alpha_composite(glow, lay); d = ImageDraw.Draw(lay)
-    bar_h = round(h * .045); d.rectangle((0, 0, w, bar_h), fill='#04020a'); d.rectangle((0, h - bar_h, w, h), fill='#04020a')
+    bar_h = round(h * LETTERBOX)
+    if bar_h:
+        d.rectangle((0, 0, w, bar_h), fill='#04020a'); d.rectangle((0, h - bar_h, w, h), fill='#04020a')
     a_fade = 1 - min(1., t / .5) if t < .5 else smooth((t - 29.55) / .45) if t > 29.55 else 0.
     if a_fade > 0:
         d.rectangle((0, 0, w, h), fill=(4, 2, 10, int(255 * a_fade)))

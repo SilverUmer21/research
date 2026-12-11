@@ -106,7 +106,7 @@ def hills(W, xs_off, base, amp, freq, seed):
 
 # =========================================================================== ANIME
 def anime(col, gb, t, ground_y, ppm, travel, strength=1., ink_reveal=1., bg_amt=1.):
-    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = H / 1080.
+    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = min(H, W) / 1080.
     mask, em, d, n = unpack(gb)
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     # -- the painted world: a retro anime sunset
@@ -160,7 +160,7 @@ def anime(col, gb, t, ground_y, ppm, travel, strength=1., ink_reveal=1., bg_amt=
 
 # =========================================================================== MANGA
 def manga(col, gb, t, mode='speed', ink=1.):
-    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = H / 1080.
+    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = min(H, W) / 1080.
     mask, em, d, n = unpack(gb); y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     lum = (f * [.30, .55, .15]).sum(-1)
     paper = np.full((H, W), .985, np.float32)
@@ -196,7 +196,7 @@ def manga(col, gb, t, mode='speed', ink=1.):
 
 def manga_page(panels, layout, W, H, t, sfx=()):
     """panels: list of (H,W,3) float images; layout: list of (x0,y0,x1,y1) in 0..1 with skew (dx)."""
-    S = H / 1080.; page = np.full((H, W, 3), .97, np.float32)
+    S = min(H, W) / 1080.; page = np.full((H, W, 3), .97, np.float32)
     pg = Image.fromarray((page * 255).astype(np.uint8)); dr = ImageDraw.Draw(pg)
     for img, box in zip(panels, layout):
         x0, y0, x1, y1, sk = box; poly = [(x0 * W + sk * W, y0 * H), (x1 * W, y0 * H), (x1 * W - sk * W, y1 * H), (x0 * W, y1 * H)]
@@ -219,7 +219,7 @@ BP_BG0, BP_BG1, BP_LINE = hexc('#0e3f95'), hexc('#082a68'), hexc('#eaf3ff')
 
 
 def blueprint_bg(W, H, t):
-    S = H / 1080.; y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    S = min(H, W) / 1080.; y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     g = (y / H)[..., None]; bg = BP_BG0 * (1 - g) + BP_BG1 * g
     minor = ((x % (24 * S)) < 1.1) | ((y % (24 * S)) < 1.1); major = ((x % (120 * S)) < 1.6 * S) | ((y % (120 * S)) < 1.6 * S)
     bg = over(bg, hexc('#3f72d6'), minor * .25 + major * .45)
@@ -227,7 +227,7 @@ def blueprint_bg(W, H, t):
 
 
 def blueprint_lines(gb, reveal, scale=1.):
-    H, W = gb.shape[:2]; S = H / 1080. * scale
+    H, W = gb.shape[:2]; S = min(H, W) / 1080. * scale
     mask, em, d, n = unpack(gb)
     sil, inn = lines(gb, 1.0 * S, .9)
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -261,7 +261,7 @@ INK_PINK, INK_TEAL, INK_YEL = hexc('#ff48b0'), hexc('#00a5a8'), hexc('#ffd400')
 
 
 def riso(col, gb, t, title='FLAT OUT', beat=0.):
-    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = H / 1080.
+    H, W = col.shape[:2]; f = col.astype(np.float32) / 255.; S = min(H, W) / 1080.
     mask, em, d, n = unpack(gb); y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     rng = np.random.default_rng(int(t * 8))
     paper = hexc('#f3ead6') * (1 + rng.normal(0, .025, (H, W, 1)).astype(np.float32))
@@ -271,10 +271,14 @@ def riso(col, gb, t, title='FLAT OUT', beat=0.):
     pink_t = np.where(mask, np.clip(.38 + .55 * mag + .3 * (lum < .6), 0, 1), 0.) + pm * .55
     yel_t = np.where(em, 1., 0.) + pm * .85 + np.where(mask, np.clip((lum - .55) * 2., 0, 1), 0.)
     # big type behind the car, printed in pink and teal
-    lay = text_layer((W, H), [(title, (W * .5, H * .22), 330 * S, (255, 255, 255, 255), 'mm')])[..., 3]
+    if H > W and ' ' in title:                                  # portrait: stack the title
+        w1, w2 = title.split(' ', 1)
+        lay = text_layer((W, H), [(w1, (W * .5, H * .13), 400 * S, (255, 255, 255, 255), 'mm'), (w2, (W * .5, H * .29), 400 * S, (255, 255, 255, 255), 'mm')])[..., 3]
+    else:
+        lay = text_layer((W, H), [(title, (W * .5, H * .22), 330 * S, (255, 255, 255, 255), 'mm')])[..., 3]
     pink_t = np.maximum(pink_t, lay * .9 * (~mask))
     teal_t = np.maximum(teal_t, np.roll(np.roll(lay, int(10 * S), 0), int(14 * S), 1) * .55 * (~mask) * (lay < .5))
-    sub = text_layer((W, H), [('VESPER / 09  ·  TWO-DIMENSIONAL EDITION  ·  blitzedo', (W * .5, H * .86), 46 * S, (255, 255, 255, 255), 'mm')])[..., 3]
+    sub = text_layer((W, H), [('VESPER / 09  ·  TWO-DIMENSIONAL EDITION' if H > W else 'VESPER / 09  ·  TWO-DIMENSIONAL EDITION  ·  blitzedo', (W * .5, H * .86), 46 * S, (255, 255, 255, 255), 'mm')])[..., 3]
     teal_t = np.maximum(teal_t, sub)
     jit = lambda k: (int(round(math.sin(t * 2.1 + k) * 4 * S + beat * 6 * S)), int(round(math.cos(t * 1.7 + k * 2) * 3 * S)))
     out = paper.copy()
@@ -327,16 +331,17 @@ def pixel(col, gb, t, travel, ground_frac, score, lw=320, lh=180):
     q = quantize(img)
     edge = m & ~nd.binary_erosion(m); q = np.where(edge[..., None], hexc('#1d0b2a'), q)
     hud = Image.fromarray((q * 255).astype(np.uint8)); dr = ImageDraw.Draw(hud); fnt = ImageFont.load_default()
-    dr.text((lw // 2 - 34, 12), '1UP  %06d' % score, font=fnt, fill=(255, 255, 255)); dr.text((lw - 104, 12), 'SPEED', font=fnt, fill=(255, 207, 74))
+    sy0 = 12 if lw > lh else 40; sx0 = lw - 104 if lw > lh else lw // 2 - 48
+    dr.text((lw // 2 - 34, 12 if lw > lh else 26), '1UP  %06d' % score, font=fnt, fill=(255, 255, 255)); dr.text((sx0, sy0), 'SPEED', font=fnt, fill=(255, 207, 74))
     for k in range(6):
-        on = k < 2 + int((t * 4) % 5); dr.rectangle((lw - 66 + k * 9, 14, lw - 60 + k * 9, 20), fill=(255, 107, 179) if on else (59, 20, 80))
+        on = k < 2 + int((t * 4) % 5); dr.rectangle((sx0 + 38 + k * 9, sy0 + 2, sx0 + 44 + k * 9, sy0 + 8), fill=(255, 107, 179) if on else (59, 20, 80))
     dr.text((lw // 2 - 26, lh - 24), 'STAGE 2-D', font=fnt, fill=(194, 245, 255))
     return np.asarray(hud.resize((W, H), Image.NEAREST)).astype(np.float32) / 255.
 
 
 # =========================================================================== 1D and 0D
 def crt(img, sy, sx, glow=1.):
-    H, W = img.shape[:2]; S = H / 1080.; out = np.zeros_like(img)
+    H, W = img.shape[:2]; S = min(H, W) / 1080.; out = np.zeros_like(img)
     hh = max(1, int(round(H * sy))); ww = max(1, int(round(W * sx)))
     src = np.asarray(Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).resize((ww, hh), Image.BOX)).astype(np.float32) / 255.
     boost = 1 + max(0., .25 - sy) * 8 + (1 - sx) * 3
@@ -347,7 +352,7 @@ def crt(img, sy, sx, glow=1.):
 
 
 def dot(W, H, r, flick):
-    S = H / 1080.; y, x = np.mgrid[0:H, 0:W].astype(np.float32); d = np.sqrt((x - W / 2) ** 2 + (y - H / 2) ** 2)
+    S = min(H, W) / 1080.; y, x = np.mgrid[0:H, 0:W].astype(np.float32); d = np.sqrt((x - W / 2) ** 2 + (y - H / 2) ** 2)
     core = np.exp(-(d / (r * S + .5)) ** 2); halo = np.exp(-(d / (60 * S)) ** 2) * .35
     c = (core + halo) * flick
     return np.clip(np.stack([c * 1., c * .85, c * 1.], -1) + core[..., None] * .4, 0, 1)
