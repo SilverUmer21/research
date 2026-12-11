@@ -10,7 +10,7 @@ Owner brief: work on a single car, make a short 45-second cinematic film, mix di
 turn 3D into 2D, surprise me.
 
 **The idea.** Vesper goes *flat out*, and flattens. The film counts the dimensions down: full 3D →
-2D in five art styles → a 1D line → a 0D point → a big bang back into 3D → blitzedo in red. A counter
+2D in five art styles → a 1D line → a 0D point → a big bang back into 3D → the BLITZEDO mark in brand red. A counter
 in the corner keeps score (3D, 2D, 1D, 0D, 3D). The music changes genre with every style, on one
 120 BPM grid in F minor.
 
@@ -28,7 +28,7 @@ in the corner keeps score (3D, 2D, 1D, 0D, 3D). The music changes genre with eve
 | 35–36.6 s | **1D** | The picture crushes into a glowing scanline, like an old CRT switching off | Everything collapses into one falling tone |
 | 36.6–37 s | **0D** | A single point. Then nothing | Silence |
 | 37–41 s | **3D again** | The big bang: an iris tears out of the point, bands of every 2D style flicker over the 3D frame, and Vesper is back, now with **all the colours** (multi-colour lava and plumes) | Every genre at once: braam, the drop, arps, taiko and chip lead |
-| 41–45 s | **blitzedo** | Vesper's comet writes blitzedo in the air, the strokes crystallise into glass, then everything resolves into **brand red** | Comet zip, laser pen, a bell per letter, glass impact, final heartbeat |
+| 41–45 s | **BLITZEDO** | Vesper's comet draws the studio's real mark in the air (orbit, circles, BLIT, ZEDO). The strokes crystallise into glass, and the glass settles into the logo's colours: **brand red** crescent and ZEDO, paper-white circles and BLIT. The studio line and BLITZEDO.COM close it | Comet zip, laser pen, a bell per letter, glass impact, final heartbeat |
 
 ## How it's built
 
@@ -50,8 +50,8 @@ in the corner keeps score (3D, 2D, 1D, 0D, 3D). The music changes genre with eve
 - **`score.py`** builds the soundtrack section by section with [`blitz_cut/synth.py`](../blitz_cut/synth.py).
   The flattening narrows its own stereo and spectrum, the riso section is tape-wowed, and the 8-bit
   section is bit-crushed before it collapses into the 1D tone.
-- The blitzedo reveal reuses [`blitz_cut/logo_vec.py`](../blitz_cut/logo_vec.py), with one comet
-  writing the whole word.
+- The BLITZEDO reveal reuses [`blitz_cut/logo_vec.py`](../blitz_cut/logo_vec.py), which traces the logo
+  from the sibling `blitzedo_website` checkout. Here one comet draws the whole mark.
 
 ## Reproduce
 
@@ -62,5 +62,7 @@ python3 flat.py --stills --width 960 --height 540                         # stil
 python3 flat.py --start 0 --seconds 22.5 --output FLAT_partA.mp4 &        # two halves in parallel
 python3 flat.py --start 22.5 --seconds 22.5 --output FLAT_partB.mp4      # (~35 min on 4 CPU threads)
 ffmpeg -i FLAT_partA.mp4 -i FLAT_partB.mp4 -filter_complex concat=n=2:v=1 FLAT_picture.mp4
+# the logo (41-45 s) can be re-rendered on its own and spliced in at frame 1230:
+#   python3 flat.py --start 41 --seconds 4 --output FLAT_logo.mp4
 python3 score.py && python3 master.py                                     # -> FLAT_OUT_45s.mp4
 ```

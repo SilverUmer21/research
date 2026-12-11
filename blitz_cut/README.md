@@ -25,8 +25,8 @@ camera angles, shots, transitions and animations, all synced to the beat.
 | 12 | 20.6–22.5 s | **Overtake:** Vesper surges past Cinder; a drone dives over the pack | |
 | 13 | 22.5–24.4 s | **Glitch montage:** eight half-beat cuts with alternating whips and slice glitches | Stutter repeats on the last two beats |
 | 14 | 24.4–26.25 s | **Slow motion:** time ramps to 20%, a slow arc around Vesper as the race brakes | Tape stop, drone, slow heartbeats, reverse swell |
-| 15 | 26.25–28.1 s | **Light-painted blitzedo:** each car fires a comet (magenta, cyan, orange) out of its nozzles. The comets loop over the pack and write the word in the air along the real letter outlines, on beats 2–4, shedding sparks | Comet zips, a sizzling laser-pen voice per comet panning as it writes, a bell as each letter closes (F Yaman) |
-| 16 | 28.1–30 s | **Crystallise:** on the downbeat the strokes grow into thick glass letters, left to right. Two layers of prism lava flow inside at different depths, hearts glow in the bowls of b, e, d and o, chrome-prism bevels, and the strokes stay on as neon outlines with pulses. Then a light sweep, and a heartbeat wave runs through every letter | Reverse swell, glass impact, braam chord, a cascade of crystal pings, sweep shimmer, final heartbeat and chord bloom |
+| 15 | 26.25–28.1 s | **Light-painted BLITZEDO:** each car fires a comet out of its nozzles and draws one part of the studio's real mark in the air, on beats 2–4, shedding sparks. Vesper (magenta) draws the orbit crescent and the two circles, Glacier (cyan) writes BLIT, Cinder (orange) writes ZEDO | Comet zips, a sizzling laser-pen voice per comet panning as it writes, a bell as each letter closes (F Yaman) |
+| 16 | 28.1–30 s | **Crystallise:** on the downbeat the strokes grow into thick glass, left to right, with prism lava inside at two depths and the strokes still on as neon outlines. Then the glass bleeds into the logo's own colours: the crescent and ZEDO turn brand red (#ED1C24 to #A00E15), and the circles and BLIT turn paper-white glass with white chrome bevels. A light sweep crosses, a heartbeat wave runs through the mark, and the studio line *We build worlds, one pixel at a time.* lands with BLITZEDO.COM | Reverse swell, glass impact, braam chord, a cascade of crystal pings, sweep shimmer, final heartbeat and chord bloom |
 
 ## How it's built
 
@@ -43,8 +43,12 @@ camera angles, shots, transitions and animations, all synced to the beat.
     two-frame cut flashes, zoom blur on crash zooms, the drop and the slam, slice glitch and
     chromatic split on the strobe and montage.
   - **Motion graphics:** per-beat name cards and the 3-2-1 countdown are drawn as overlays.
-- **`logo_vec.py`** builds the reveal from the font's real vector outlines (fontTools):
-  - glass letters triangulated with their counters (earcut), with a bevel ring, sides and back
+- **`logo_vec.py`** builds the reveal from the studio's real logo. `logo_glyphs()` traces
+  `blitzedo_website/public/blitzedo-logo-original.jpeg` (read from the sibling checkout, never copied here)
+  into seven vector parts: the orbit crescent, two circles, B-L-I-T and ZEDO. Without that checkout it falls
+  back to the word in Barlow (fontTools). From those outlines it builds:
+  - glass parts triangulated with their counters (earcut), with a bevel ring, sides and back, and a
+    per-vertex flag that keeps the white parts of the mark white
   - the three comet paths, where every vertex knows when the head reaches it
   - 2,400 sparks, each with its own emission time
 
