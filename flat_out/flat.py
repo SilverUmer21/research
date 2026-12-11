@@ -25,6 +25,8 @@ LETTERBOX = .045                     # 0 for the vertical cutdowns
 BPM = 120.; BEAT = 60 / BPM; BAR = 4 * BEAT
 VESPER = F.VESPER
 FONT = F.FONT
+LOGO_IMG = str(ROOT.parents[1] / 'blitzedo_website' / 'public' / 'blitzedo-logo-original.jpeg')
+MARK_W = 11.0                        # width of the traced BLITZEDO mark in metres
 
 
 def sm(t, a, b):
@@ -132,10 +134,15 @@ class Renderer(F.Renderer):
         self.gfb, self.gtex = g.framebuffer(w, h, True)
         self.gpix = np.empty((h, w, 4), np.float32)
         self.glassp = P('object.vert', 'glasslogo.frag'); self.strokep = P('stroke.vert', 'stroke.frag'); self.lsparkp = P('lspark.vert', 'lspark.frag')
-        LV.COMETS = {0: tuple(range(8))}                       # one comet writes the whole word
-        letters, gl, info = LV.build(FONT, F.LOGO_X)
+        if Path(LOGO_IMG).exists():                            # the studio's own mark, traced; Vesper's comet draws all of it
+            parts, groups = LV.logo_glyphs(LOGO_IMG, MARK_W)
+            letters, gl, info = LV.build(None, F.LOGO_X, width=MARK_W, gl=parts); width = MARK_W
+            LV.COMETS = {0: tuple(groups['orbit'] + groups['blit'] + groups['zedo'])}
+        else:                                                  # fallback without the blitzedo_website checkout
+            LV.COMETS = {0: tuple(range(8))}
+            letters, gl, info = LV.build(FONT, F.LOGO_X); width = 14.
         nz = (car_state(VESPER, LOGO_T + 5)['pose'] @ np.array([-2.75, .48, 0, 1.]))[:3]
-        paths = LV.comet_paths(gl, F.LOGO_X, {0: nz}, 0., T_WRITE0, T_WRITE1)
+        paths = LV.comet_paths(gl, F.LOGO_X, {0: nz}, 0., T_WRITE0, T_WRITE1, width=width)
         self.letters = letters; self.strokes = LV.stroke_mesh(paths); self.lsparks = LV.spark_mesh(paths, 1800); self.logo_info = info
         for m in (self.letters, self.strokes, self.lsparks):
             m.upload(g)
@@ -342,9 +349,9 @@ def bang_cam(t):
 def logo_cam(t):
     if t < LOGO_T + T_FILL0:
         q = smooth(q_of(t, LOGO_T, LOGO_T + T_FILL0))
-        return dict(eye=(-6.0 + 7.5 * q, 1.4 + 1.3 * q, 4.4 - 2.0 * q), tgt=(F.LOGO_X - 4. + 4. * q, 2.4 + .5 * q, -1. + 1. * q), fov=50 - 12 * q)
+        return dict(eye=(-6.0 + 7.5 * q, 1.6 + 2.6 * q, 4.6 - 2.2 * q), tgt=(F.LOGO_X - 4. + 4. * q, 3.2 + 1.4 * q, -1. + 1. * q), fov=54 - 10 * q)
     q = q_of(t, LOGO_T + T_FILL0, DURATION)
-    return dict(eye=(6.8 + 1.4 * q, 2.6 + .25 * q, 2.2 - 2.4 * q), tgt=(F.LOGO_X, 2.9, 0.), fov=36 - 2. * q)
+    return dict(eye=(5.0 + 1.6 * q, 4.4 + .4 * q, 2.0 - 2.6 * q), tgt=(F.LOGO_X, 4.6, 0.), fov=42 - 2. * q)
 
 
 def as_float(col):
@@ -558,6 +565,13 @@ def overlay(img, t, A):
         ImageDraw.Draw(tile).text((20 - bb[0], 20 - bb[1]), 'FLAT OUT', font=f, fill=(255, 245, 255, a))
         sq = max(.06, 1 - .94 * smooth(q_of(t, 9.6, 10.8))); tile = tile.resize((tile.width, max(2, int(tile.height * sq))), Image.BICUBIC)
         lay.alpha_composite(tile, (int(W / 2 - tile.width / 2), int(H * .78 - tile.height / 2)))
+    if A == 'logo' and t > LOGO_T + T_SWEEP0 and W > H:        # the studio's line, from blitzedo.com
+        a = min(1., (t - LOGO_T - T_SWEEP0) / .25)
+        g = np.clip((np.arange(H) / H - .74) / .14, 0., 1.) ** 1.5 * .78 * 255 * a      # soft scrim so the red URL reads over the red floor
+        lay.alpha_composite(Image.fromarray(np.broadcast_to((g[:, None, None] * np.array([0, 0, 0, 1.])).astype(np.uint8) + np.array([4, 2, 10, 0], np.uint8), (H, W, 4)).copy(), 'RGBA'))
+        d = ImageDraw.Draw(lay); f1 = ImageFont.truetype(FONT, round(34 * S)); f2 = ImageFont.truetype(FONT, round(30 * S)); yb = H * (1 - LETTERBOX) - 70 * S
+        d.text((W / 2, yb), '  '.join('WE BUILD WORLDS, ONE PIXEL AT A TIME.'.split(' ')), font=f1, fill=(243, 240, 233, int(255 * a)), anchor='mm')
+        d.text((W / 2, yb + 44 * S), 'BLITZEDO.COM', font=f2, fill=(237, 28, 36, int(255 * a)), anchor='mm')
     bar = round(H * LETTERBOX)
     if bar:
         d.rectangle((0, 0, W, bar), fill=(4, 2, 10, 255)); d.rectangle((0, H - bar, W, H), fill=(4, 2, 10, 255))

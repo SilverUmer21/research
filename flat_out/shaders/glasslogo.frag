@@ -17,7 +17,7 @@ float veins(vec2 q,float tt){
 }
 void main(){
  vec3 n=normalize(N);vec3 v=normalize(viewEye()-W);
- float u=U.x,h=U.y;
+ float u=U.x,h=U.y;float isW=C.g*brandRed;          // BLIT and the circles resolve to white glass
  // Crystallising fill: the glass grows in from the strokes, left to right.
  float edgeN=fbm(vec3(u*1.7,h*1.7,3.));
  float fill=glassFill*16.5-(u+edgeN*1.6);
@@ -41,9 +41,11 @@ void main(){
  lava+=heat(toRed(ring(time*.3+u*.05),time*.2),.8)*hearts*(.6+.8*beatP+heartWave);
  if(M<.5||M>2.5){                           // front and back faces: glass over lava
    col=mix(lin(vec3(.03,.01,.06)),lin(vec3(.06,.0,.01)),brandRed)+lava*(.85-F*.4)+env*F*1.2+vec3(1.)*spec*.9;
-   col+=RED(u*.05+h*.12-time*.15)*(.30+.25*body+.35*beatP)*brandRed;   // the letters glow red from within
+   col+=RED(u*.05+h*.12-time*.15)*(.30+.25*body+.35*beatP)*brandRed*(1.-C.g);   // the letters glow red from within
+   col=mix(col,lin(vec3(.95,.94,.91))*(1.05+.25*beatP)+lava*.12+vec3(1.)*spec*.6+RED(u*.1)*v1*.35,isW*.92);
  }else if(M<1.5){                           // bevel: chrome that reflects the prism world
    col=toRed(ring(dot(r,vec3(.2,.9,.3))*.6+u*.04-time*.25),dot(r,vec3(.2,.9,.3))+u*.03)*(1.2+2.2*F)*.9+vec3(1.)*spec*2.;
+   col=mix(col,vec3(1.)*(1.1+1.6*F)+vec3(1.)*spec*2.,isW*.85);
  }else{                                     // sides: deep glass, lava glimpsed edge-on
    col=lin(vec3(.02,.01,.04))+lava*.35+env*F*.9;
  }

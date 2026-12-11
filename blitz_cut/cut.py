@@ -28,6 +28,8 @@ BUILD = 6 * BAR                    # 11.25 s
 RAMP0, RAMP1 = 13 * BAR, 14 * BAR  # slow-motion bar 24.375-26.25 s
 LOGO_T = 14 * BAR                  # 26.25 s, the slam
 FONT = F.FONT
+LOGO_IMG = str(ROOT.parents[1] / 'blitzedo_website' / 'public' / 'blitzedo-logo-original.jpeg')
+MARK_W = 11.0                        # width of the traced BLITZEDO mark in metres
 
 
 def bar(n, beat=0.):
@@ -246,9 +248,9 @@ def camera_for(name, q, t, s, a0):
     elif name == 'slowmo':          # slow arc from the rear quarter to the side, in slow motion
         tgt = V((-1.2, .75, 0)); eye = orbit(tgt, 7.5 - 1.2 * q, 150 - 50 * q, 8 + 4 * q); fov = 30
     elif name == 'logo_write':      # behind the pack: comets loop out of the nozzles and write ahead
-        tgt = np.array([F.LOGO_X - 4. + 4. * smooth(q), 2.4 + .5 * q, -1. + 1. * smooth(q)]); eye = np.array([V()[0] - 6.0 + 7.5 * smooth(q), 1.4 + 1.3 * q, 4.4 - 2.0 * q]); fov = 50 - 12 * smooth(q)
+        tgt = np.array([F.LOGO_X - 4. + 4. * smooth(q), 3.2 + 2.0 * q, -1. + 1. * smooth(q)]); eye = np.array([V()[0] - 6.0 + 6.5 * smooth(q), 1.6 + 2.6 * q, 4.6 - 2.2 * q]); fov = 54 - 10 * smooth(q)
     else:                           # logo_reveal: frontal hero with a slow parallax drift through the glass
-        tgt = np.array([F.LOGO_X, 2.9, 0.]); eye = np.array([6.8 + 1.4 * q, 2.6 + .25 * q, 2.2 - 2.4 * q]); fov = 36 - 2. * q
+        tgt = np.array([F.LOGO_X, 4.6, 0.]); eye = np.array([5.0 + 1.6 * q, 4.4 + .4 * q, 2.0 - 2.6 * q]); fov = 42 - 2. * q
     return np.asarray(eye, float), np.asarray(tgt, float), fov, roll
 
 
@@ -359,6 +361,14 @@ def overlay(im, t):
         glow = lay.filter(ImageFilter.GaussianBlur(h * .02)); d = ImageDraw.Draw(lay)
         d.text((x, y), txt, font=f, fill=(255, 245, 255, a))
         lay = Image.alpha_composite(glow, lay); d = ImageDraw.Draw(lay)
+    if t > LOGO_T + T_SWEEP0:                 # the studio's line, from blitzedo.com
+        a = int(255 * min(1., (t - LOGO_T - T_SWEEP0) / .25)); S = min(w, h) / 1080.
+        f1 = ImageFont.truetype(FONT, round(34 * S)); f2 = ImageFont.truetype(FONT, round(30 * S)); yb = h * (1 - LETTERBOX) - 70 * S
+        g = np.clip((np.arange(h) / h - .74) / .14, 0., 1.) ** 1.5 * .78 * a      # soft scrim so the red URL reads over the red floor
+        lay.paste(Image.fromarray(np.broadcast_to((g[:, None, None] * np.array([0, 0, 0, 1.])).astype(np.uint8) + np.array([4, 2, 10, 0], np.uint8), (h, w, 4)).copy(), 'RGBA'))
+        d = ImageDraw.Draw(lay)
+        d.text((w / 2, yb), '  '.join('WE BUILD WORLDS, ONE PIXEL AT A TIME.'.split(' ')), font=f1, fill=(243, 240, 233, a), anchor='mm')
+        d.text((w / 2, yb + 44 * S), 'BLITZEDO.COM', font=f2, fill=(237, 28, 36, a), anchor='mm')
     bar_h = round(h * LETTERBOX)
     if bar_h:
         d.rectangle((0, 0, w, bar_h), fill='#04020a'); d.rectangle((0, h - bar_h, w, h), fill='#04020a')
@@ -379,10 +389,15 @@ def make_renderer(w, h):
     r = F.Renderer(w, h); r.world.burst.count = 0     # no capture in this cut
     g = r.g; P = lambda vs, fs: g.program(F.shader(vs), F.shader(fs))
     r.glassp = P('object.vert', 'glasslogo.frag'); r.strokep = P('stroke.vert', 'stroke.frag'); r.lsparkp = P('lspark.vert', 'lspark.frag')
-    letters, gl, info = LV.build(FONT.replace('BarlowCondensed-Bold.ttf', 'BarlowCondensed-Bold.ttf'), F.LOGO_X)
+    if Path(LOGO_IMG).exists():                      # the studio's own mark, traced: Vesper draws the orbit, Glacier BLIT, Cinder ZEDO
+        parts, groups = LV.logo_glyphs(LOGO_IMG, MARK_W)
+        letters, gl, info = LV.build(None, F.LOGO_X, width=MARK_W, gl=parts)
+        LV.COMETS = {0: tuple(groups['orbit']), 1: tuple(groups['blit']), 2: tuple(groups['zedo'])}; width = MARK_W
+    else:                                            # fallback without the blitzedo_website checkout: the wordmark in Barlow
+        letters, gl, info = LV.build(FONT, F.LOGO_X); width = 14.
     s_end = tau(LOGO_T) + 5.
     nozzles = {0: car_pos(VESPER, s_end, (-2.75, .48, 0)), 1: car_pos(GLACIER, s_end, (-2.75, .48, 0)), 2: car_pos(CINDER, s_end, (-2.75, .48, 0))}
-    paths = LV.comet_paths(gl, F.LOGO_X, nozzles, 0., T_WRITE0, T_WRITE1)
+    paths = LV.comet_paths(gl, F.LOGO_X, nozzles, 0., T_WRITE0, T_WRITE1, width=width)
     r.letters = letters; r.strokes = LV.stroke_mesh(paths); r.lsparks = LV.spark_mesh(paths); r.logo_info = info
     for m in (r.letters, r.strokes, r.lsparks):
         m.upload(g)
