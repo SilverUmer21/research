@@ -1,0 +1,4 @@
+FLAT_picture.mp4
+FLAT_part*.mp4
+__pycache__/
+renders/

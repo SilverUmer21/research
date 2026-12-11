@@ -168,7 +168,7 @@ def stroke_mesh(paths, sides=7):
 def spark_mesh(paths, count=2400, seed=5):
     rng = np.random.default_rng(seed); m = Mesh(); m.name = 'logosparks'; rows = m.data
     for k in range(count):
-        p = paths[k % 3]; i = rng.integers(0, len(p['pts']) - 1)
+        p = paths[k % len(paths)]; i = rng.integers(0, len(p['pts']) - 1)
         if p['vis'][i] == 0:
             continue
         f = rng.random(); pos = p['pts'][i] * (1 - f) + p['pts'][i + 1] * f; t0 = p['t'][i] * (1 - f) + p['t'][i + 1] * f
